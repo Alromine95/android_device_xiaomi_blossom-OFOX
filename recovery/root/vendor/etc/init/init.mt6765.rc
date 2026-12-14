@@ -10,10 +10,7 @@ on fs
 on boot
     start health-hal-2-1
 
-on property:crypto.ready=1
-    start keymaster-4-0-beanpod
-
-on property:hwservicemanager.ready=true
+on property:crypto.ready=1 && property:hwservicemanager.ready=true && property:init.svc.teei_daemon=running
     start keymaster-4-0-beanpod
     start gatekeeper-1-0
     
