@@ -9,13 +9,13 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 
 # Inherit from our custom product configuration
-$(call inherit-product, vendor/twrp/config/common.mk)
+$(call inherit-product, vendor/aera/config/common.mk)
 
 # Inherit from blossom device
 $(call inherit-product, device/xiaomi/blossom/device.mk)
 
 # Device identifier. This must come after all inclusions
 PRODUCT_DEVICE := blossom
-PRODUCT_NAME := twrp_blossom
+PRODUCT_NAME := aera_blossom
 PRODUCT_BRAND := xiaomi
 PRODUCT_MANUFACTURER := xiaomi
