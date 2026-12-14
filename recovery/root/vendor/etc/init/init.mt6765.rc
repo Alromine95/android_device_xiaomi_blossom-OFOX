@@ -10,7 +10,10 @@ on fs
 on boot
     start health-hal-2-1
 
-on property:crypto.ready=1 && property:hwservicemanager.ready=true && property:init.svc.teei_daemon=running
+# Start the security HALs only after Microtrust has completed initialization
+# and confirmed RPMB availability. A running teei_daemon process alone does not
+# guarantee that the trusted application/key services are ready.
+on property:vendor.soter.teei.init=INIT_OK && property:vendor.soter.teei.rpmb.flag=ok && property:hwservicemanager.ready=true && property:init.svc.teei_daemon=running
     start keymaster-4-0-beanpod
     start gatekeeper-1-0
     
@@ -46,5 +49,4 @@ service keymaster-4-0-beanpod /vendor/bin/hw/android.hardware.keymaster@4.0-serv
     user root
     group root drmrpc
     disabled
-    oneshot
     seclabel u:r:recovery:s0
