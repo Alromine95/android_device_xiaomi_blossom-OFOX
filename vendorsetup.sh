@@ -58,7 +58,7 @@ if [ "$1" = "$FDEVICE" -o "$AERA_BUILD_DEVICE" = "$FDEVICE" ]; then
 
 	# R11.1 Settings
 	export AERA_MAINTAINER_PATCH_VERSION="1"
-	export AERA_MAINTAINER="jagatg"
+	export AERA_MAINTAINER="Qbhi"
 
 	# Screen Settings
 	export AERA_SCREEN_H=2400
