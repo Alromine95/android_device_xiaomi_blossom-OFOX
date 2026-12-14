@@ -45,8 +45,14 @@ TARGET_RECOVERY_DEVICE_MODULES += \
     libkeymaster4_1support \
     libpuresoftkeymasterdevice \
     libkeymaster_messages \
+    android.hardware.keymaster@3.0 \
     android.hardware.keymaster@4.0 \
-    android.hardware.keymaster@4.1
+    android.hardware.keymaster@4.1 \
+    libbase \
+    libcrypto \
+    libhardware \
+    libhidlbase \
+    libutils
 
 RECOVERY_LIBRARY_SOURCE_FILES += \
     $(TARGET_OUT_SHARED_LIBRARIES)/libkeymaster4.so \
@@ -54,8 +60,14 @@ RECOVERY_LIBRARY_SOURCE_FILES += \
     $(TARGET_OUT_SHARED_LIBRARIES)/libkeymaster4_1support.so \
     $(TARGET_OUT_SHARED_LIBRARIES)/libpuresoftkeymasterdevice.so \
     $(TARGET_OUT_SHARED_LIBRARIES)/libkeymaster_messages.so \
+    $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.keymaster@3.0.so \
     $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.keymaster@4.0.so \
-    $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.keymaster@4.1.so
+    $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.keymaster@4.1.so \
+    $(TARGET_OUT_SHARED_LIBRARIES)/libbase.so \
+    $(TARGET_OUT_SHARED_LIBRARIES)/libcrypto.so \
+    $(TARGET_OUT_SHARED_LIBRARIES)/libhardware.so \
+    $(TARGET_OUT_SHARED_LIBRARIES)/libhidlbase.so \
+    $(TARGET_OUT_SHARED_LIBRARIES)/libutils.so
 
 PRODUCT_PACKAGES += \
     libshim_beanpod
