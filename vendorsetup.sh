@@ -26,6 +26,7 @@ if [ "$1" = "$FDEVICE" -o "$AERA_BUILD_DEVICE" = "$FDEVICE" ]; then
 	export ALLOW_MISSING_DEPENDENCIES=true
 
 	export AERA_USE_GREEN_LED=0
+	export AERA_ENABLE_WLAN=1
 	export AERA_USE_NANO_EDITOR=1
 	export AERA_ENABLE_APP_MANAGER=1
 	export AERA_RECOVERY_SYSTEM_PARTITION="/dev/block/mapper/system"
