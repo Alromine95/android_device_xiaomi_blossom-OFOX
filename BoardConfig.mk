@@ -161,7 +161,6 @@ AERA_STATUS_INDENT_LEFT := 48
 AERA_STATUS_INDENT_RIGHT := 48
 
 # Fit in the 64 MB recovery partition
-AERA_USE_EXTREME_COMPRESSION := 1
 BOARD_RECOVERY_IMAGE_PREPARE += rm -rf $(TARGET_RECOVERY_ROOT_OUT)/system/bin/rclone
 
 # MediaTek FBE compatibility
