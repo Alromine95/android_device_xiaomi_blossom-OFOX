@@ -8,7 +8,9 @@ on fs
     install_keyring
 
 on boot
-    start health-hal-2-1
+    write /sys/devices/system/cpu/cpufreq/policy0/scaling_governor performance
+    write /sys/devices/system/cpu/cpufreq/policy4/scaling_governor performance
+    write /proc/bootprof "0"
 
 # Start the security HALs only after Microtrust has completed initialization
 # and confirmed RPMB availability. A running teei_daemon process alone does not
