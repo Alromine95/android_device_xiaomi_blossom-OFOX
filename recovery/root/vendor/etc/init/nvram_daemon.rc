@@ -1,0 +1,7 @@
+service nvram_daemon /vendor/bin/nvram_daemon
+    class core
+    setenv LD_LIBRARY_PATH /vendor/lib:/system/lib:/sbin
+    user root
+    group system radio wifi audio bluetooth media
+    disabled
+    oneshot

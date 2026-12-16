@@ -42,6 +42,9 @@ on property:sys.aera.wlan.up=1
     copy /system/etc/wifi/wpa_supplicant.conf /tmp/recovery/wpa_supplicant.conf
     chown wifi wifi /tmp/recovery/wpa_supplicant.conf
     chmod 0660 /tmp/recovery/wpa_supplicant.conf
+    exec_start nvram_daemon
+    start nvram-hidl-1-1
+    wait_for_prop init.svc.nvram-hidl-1-1 running
     start wmt_loader
     start wmt_launcher
 
