@@ -5,3 +5,4 @@ service nvram_daemon /vendor/bin/nvram_daemon
     group system radio wifi audio bluetooth media
     disabled
     oneshot
+    seclabel u:r:recovery:s0
