@@ -35,16 +35,15 @@ service wmt_launcher /vendor/bin/wmt_launcher -p /vendor/firmware/ -o 1
     seclabel u:r:recovery:s0
 
 on property:sys.aera.wlan.up=1
-    mount ext4 /dev/block/platform/bootdevice/by-name/nvdata /mnt/vendor/nvdata ro nosuid nodev
+    mount ext4 /dev/block/platform/bootdevice/by-name/nvdata /mnt/vendor/nvdata noatime nosuid nodev
     mkdir /tmp/recovery 0775 root wifi
     mkdir /tmp/recovery/sockets 0770 wifi wifi
     chown wifi wifi /tmp/recovery/sockets
     copy /system/etc/wifi/wpa_supplicant.conf /tmp/recovery/wpa_supplicant.conf
     chown wifi wifi /tmp/recovery/wpa_supplicant.conf
     chmod 0660 /tmp/recovery/wpa_supplicant.conf
-    exec_start nvram_daemon
+    start nvram_daemon
     start nvram-hidl-1-1
-    wait_for_prop init.svc.nvram-hidl-1-1 running
     start wmt_loader
     start wmt_launcher
 
