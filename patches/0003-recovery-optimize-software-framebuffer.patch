@@ -1,0 +1,224 @@
+diff --git a/aeraui/core/engine.cpp b/aeraui/core/engine.cpp
+index 01dd21e..baa1573 100644
+--- a/aeraui/core/engine.cpp
++++ b/aeraui/core/engine.cpp
+@@ -12,6 +12,7 @@
+ #include "usb_attachment.hpp"
+ #include "screenshot_flash.hpp"
+ #include "unlock_touch_gate.hpp"
++#include "half_scale.hpp"
+ #include "src/misc/cache/instance/lv_image_cache.h"
+ 
+ #include <algorithm>
+@@ -326,13 +327,15 @@ public:
+           static_cast<uint32_t>(scanout_surface1_->row_bytes),
+           LV_DISPLAY_RENDER_MODE_DIRECT);
+     } else {
+-      // A full-frame compositor is retained only as a safe non-DRM fallback.
++      // Keep a complete persistent image for minui to present, while LVGL
++      // redraws only invalidated regions. FULL redraws the entire logical
++      // canvas even for a blinking cursor on software-only framebuffer devices.
+       lv_display_set_color_format(
+           display_, direct_scanout_ ? LV_COLOR_FORMAT_XRGB8888
+                                     : LV_COLOR_FORMAT_ARGB8888);
+       lv_display_set_buffers(display_, draw_buffer_, nullptr,
+                              static_cast<uint32_t>(buffer_size_),
+-                             LV_DISPLAY_RENDER_MODE_FULL);
++                             LV_DISPLAY_RENDER_MODE_DIRECT);
+     }
+     lv_display_set_flush_cb(display_, FlushDisplay);
+     SyncAudioRotation();
+@@ -457,6 +460,7 @@ public:
+       draw_buffer_ = nullptr;
+     }
+     buffer_size_ = 0;
++    half_scale_buffer_.clear();
+     scanout1_ = nullptr;
+     scanout2_ = nullptr;
+     scanout_surface1_ = nullptr;
+@@ -3950,9 +3954,28 @@ private:
+     if (lv_display_flush_is_last(display)) {
+       gr_surface output = static_cast<gr_surface>(&surface);
+       gr_surface scaled = nullptr;
++      GGLSurface half_surface = surface;
+       int32_t output_width = self->width_;
+       int32_t output_height = self->height_;
+-      if (self->transform_.IsScaled()) {
++      if (self->width_ == self->physical_width_ * 2 &&
++          self->height_ == self->physical_height_ * 2) {
++        // Blossom's 1440x3200 logical UI maps exactly to its 720x1600 panel.
++        // Reuse storage instead of allocating a surface and a pixelflinger
++        // texture-scaling context for every frame. Preserve the full logical
++        // layout: many recovery dialogs need its original coordinate space.
++        self->half_scale_buffer_.resize(
++            static_cast<size_t>(self->physical_width_) * self->physical_height_);
++        HalfScale32(reinterpret_cast<const uint32_t*>(pixels),
++                    self->half_scale_buffer_.data(), self->physical_width_,
++                    self->physical_height_);
++        half_surface.width = self->physical_width_;
++        half_surface.height = self->physical_height_;
++        half_surface.stride = self->physical_width_;
++        half_surface.data = reinterpret_cast<uint8_t*>(self->half_scale_buffer_.data());
++        output = static_cast<gr_surface>(&half_surface);
++        output_width = self->physical_width_;
++        output_height = self->physical_height_;
++      } else if (self->transform_.IsScaled()) {
+         // res_scale_surface() frees its input descriptor on success.
+         // Copy the descriptor; the pixel buffer still belongs to LVGL.
+         auto *scaling_source =
+@@ -4133,6 +4156,7 @@ private:
+   DisplayTransform transform_{};
+   size_t buffer_size_ = 0;
+   void *draw_buffer_ = nullptr;
++  std::vector<uint32_t> half_scale_buffer_;
+   gr_surface scanout1_ = nullptr;
+   gr_surface scanout2_ = nullptr;
+   GRSurface *scanout_surface1_ = nullptr;
+diff --git a/aeraui/tests/CMakeLists.txt b/aeraui/tests/CMakeLists.txt
+index 22ad598..0d8d747 100644
+--- a/aeraui/tests/CMakeLists.txt
++++ b/aeraui/tests/CMakeLists.txt
+@@ -60,6 +60,10 @@ target_compile_definitions(ui_check PRIVATE
+ target_compile_options(ui_check PRIVATE -UNDEBUG)
+ target_link_libraries(ui_check PRIVATE lvgl PNG::PNG JPEG::JPEG Threads::Threads ZLIB::ZLIB)
+ enable_testing()
++add_executable(software_framebuffer_test software_framebuffer_test.cpp)
++target_compile_options(software_framebuffer_test PRIVATE -UNDEBUG)
++target_link_libraries(software_framebuffer_test PRIVATE lvgl)
++add_test(NAME software_framebuffer COMMAND software_framebuffer_test)
+ add_test(NAME terminal_responsive_layout COMMAND ui_check --terminal-layout)
+ add_test(NAME wide_screen_pages_and_reboot COMMAND ui_check --wide-layout)
+ add_test(NAME pattern_drag_preview COMMAND ui_check --pattern-preview)
+diff --git a/aeraui/core/half_scale.hpp b/aeraui/core/half_scale.hpp
+new file mode 100644
+index 0000000..9756b53
+--- /dev/null
++++ b/aeraui/core/half_scale.hpp
+@@ -0,0 +1,31 @@
++// Copyright (C) 2026 AERA Recovery Project contributors
++// SPDX-License-Identifier: Apache-2.0
++#pragma once
++
++#include <cstddef>
++#include <cstdint>
++
++namespace aeraui {
++
++// Exact 2:1 box filter for packed 32-bit pixels. Average each byte separately,
++// including alpha, without cross-channel carries. Buffers must not overlap;
++// source has (2 * width) * (2 * height) pixels, destination width * height.
++inline void HalfScale32(const uint32_t* source, uint32_t* destination,
++                        size_t width, size_t height) {
++  constexpr uint32_t mask = 0x00ff00ffU;
++  const size_t stride = width * 2;
++  for (size_t y = 0; y < height; ++y) {
++    const uint32_t* top = source + y * 2 * stride;
++    const uint32_t* bottom = top + stride;
++    for (size_t x = 0; x < width; ++x) {
++      const uint32_t a = top[x * 2], b = top[x * 2 + 1];
++      const uint32_t c = bottom[x * 2], d = bottom[x * 2 + 1];
++      const uint32_t rb = (a & mask) + (b & mask) + (c & mask) + (d & mask);
++      const uint32_t ga = ((a >> 8) & mask) + ((b >> 8) & mask) +
++                          ((c >> 8) & mask) + ((d >> 8) & mask);
++      destination[y * width + x] = ((rb >> 2) & mask) | ((ga << 6) & ~mask);
++    }
++  }
++}
++
++}  // namespace aeraui
+diff --git a/aeraui/tests/software_framebuffer_test.cpp b/aeraui/tests/software_framebuffer_test.cpp
+new file mode 100644
+index 0000000..469cec3
+--- /dev/null
++++ b/aeraui/tests/software_framebuffer_test.cpp
+@@ -0,0 +1,90 @@
++// SPDX-License-Identifier: Apache-2.0
++#include "../core/half_scale.hpp"
++#include <lvgl.h>
++
++#include <cassert>
++#include <cstdint>
++#include <random>
++#include <vector>
++
++namespace {
++uint8_t* expected_buffer;
++bool submitted;
++void Flush(lv_display_t* display, const lv_area_t*, uint8_t* pixels) {
++  // minui presents the whole persistent image on the final dirty rectangle.
++  assert(pixels == expected_buffer);
++  if (lv_display_flush_is_last(display)) submitted = true;
++  lv_display_flush_ready(display);
++}
++
++void CheckScale() {
++  std::mt19937 random(6765);
++  for (size_t width : {1, 3, 17, 720}) {
++    constexpr size_t height = 7;
++    std::vector<uint32_t> input(width * height * 4);
++    std::vector<uint32_t> output(width * height + 2, 0x12345678);
++    for (auto& pixel : input) pixel = random();
++    aeraui::HalfScale32(input.data(), output.data() + 1, width, height);
++    for (size_t y = 0; y < height; ++y) {
++      for (size_t x = 0; x < width; ++x) {
++        uint32_t expected = 0;
++        for (unsigned shift = 0; shift < 32; shift += 8) {
++          unsigned sum = 0;
++          for (size_t dy = 0; dy < 2; ++dy)
++            for (size_t dx = 0; dx < 2; ++dx)
++              sum += (input[(y * 2 + dy) * width * 2 + x * 2 + dx] >> shift) & 255;
++          expected |= (sum / 4) << shift;
++        }
++        assert(output[1 + y * width + x] == expected);
++      }
++    }
++    assert(output.front() == 0x12345678 && output.back() == 0x12345678);
++  }
++}
++
++void CheckPersistentFrame(lv_display_rotation_t rotation) {
++  constexpr int width = 100, height = 80;
++  std::vector<uint32_t> buffer(width * height);
++  auto* display = lv_display_create(width, height);
++  lv_display_set_default(display);
++  lv_display_set_color_format(display, LV_COLOR_FORMAT_ARGB8888);
++  lv_display_set_buffers(display, buffer.data(), nullptr, buffer.size() * 4,
++                         LV_DISPLAY_RENDER_MODE_DIRECT);
++  lv_display_set_rotation(display, rotation);
++  expected_buffer = reinterpret_cast<uint8_t*>(buffer.data());
++  lv_display_set_flush_cb(display, Flush);
++  auto* screen = lv_screen_active();
++  lv_obj_remove_style_all(screen);
++  lv_obj_set_style_bg_color(screen, lv_color_hex(0x102030), 0);
++  lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
++  auto* box = lv_obj_create(screen);
++  lv_obj_remove_style_all(box);
++  lv_obj_set_pos(box, 10, 10);
++  lv_obj_set_size(box, 20, 20);
++  lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
++  lv_obj_set_style_bg_color(box, lv_color_hex(0xff0000), 0);
++  submitted = false;
++  lv_refr_now(display);
++  assert(submitted);
++  const auto before = buffer;
++  lv_obj_set_style_bg_color(box, lv_color_hex(0x00ff00), 0);
++  submitted = false;
++  lv_refr_now(display);
++  assert(submitted);
++  size_t changed = 0;
++  for (size_t i = 0; i < buffer.size(); ++i)
++    changed += buffer[i] != before[i];
++  assert(changed == 20 * 20);
++  assert(buffer.front() == before.front());
++  assert(buffer.back() == before.back());
++  lv_display_delete(display);
++}
++}  // namespace
++
++int main() {
++  CheckScale();
++  lv_init();
++  CheckPersistentFrame(LV_DISPLAY_ROTATION_0);
++  CheckPersistentFrame(LV_DISPLAY_ROTATION_90);
++  lv_deinit();
++}

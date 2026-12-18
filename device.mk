@@ -26,6 +26,9 @@ PRODUCT_PACKAGES += \
     android.hardware.fastboot@1.1-impl-mock \
     fastbootd
 
+# ARM32 runtime for the stock MediaTek NVRAM daemon, built from this platform.
+PRODUCT_PACKAGES += blossom_nvram_daemon.recovery
+
 # Gatekeeper
 PRODUCT_PACKAGES += \
     android.hardware.gatekeeper@1.0-service-recovery \

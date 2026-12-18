@@ -34,6 +34,16 @@ service wmt_launcher /vendor/bin/wmt_launcher -p /vendor/firmware/ -o 1
     disabled
     seclabel u:r:recovery:s0
 
+# Run the waits outside init's action queue so a failed radio cannot stall
+# recovery startup, USB, or the other property actions.
+service blossom_wlan_up /system/bin/sh /vendor/bin/blossom_wlan_up.sh
+    user root
+    group root system wifi inet
+    disabled
+    oneshot
+    timeout_period 18
+    seclabel u:r:recovery:s0
+
 on property:sys.aera.wlan.up=1
     mount ext4 /dev/block/platform/bootdevice/by-name/nvdata /mnt/vendor/nvdata noatime nosuid nodev
     mkdir /tmp/recovery 0775 root wifi
@@ -44,12 +54,8 @@ on property:sys.aera.wlan.up=1
     chmod 0660 /tmp/recovery/wpa_supplicant.conf
     start nvram_daemon
     start nvram-hidl-1-1
-    start wmt_loader
-    start wmt_launcher
+    start blossom_wlan_up
 
-on property:vendor.connsys.driver.ready=yes && property:sys.aera.wlan.up=1
-    write /dev/wmtWifi 1
-    wait /sys/class/net/wlan0 5
-    exec u:r:recovery:s0 root root -- /system/bin/ifconfig wlan0 up
-    start wpa_supplicant
+# Re-arm the request even after a failed attempt or service timeout.
+on property:init.svc.blossom_wlan_up=stopped
     setprop sys.aera.wlan.up 0

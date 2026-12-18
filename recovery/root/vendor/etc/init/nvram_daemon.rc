@@ -1,4 +1,4 @@
-service nvram_daemon /vendor/bin/nvram_daemon
+service nvram_daemon /system/bin/nvram_daemon
     class core
     setenv LD_LIBRARY_PATH /vendor/lib:/system/lib:/sbin
     user root

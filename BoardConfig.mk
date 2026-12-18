@@ -94,6 +94,9 @@ TARGET_COPY_OUT_PRODUCT := product
 # Platform
 TARGET_BOARD_PLATFORM := mt6765
 
+# Use the Android 16 supplicant with the kernel's built-in MediaTek driver.
+BOARD_WPA_SUPPLICANT_DRIVER := NL80211
+
 # Recovery
 RECOVERY_SDCARD_ON_DATA := true
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888

@@ -1,0 +1,23 @@
+// nvram_daemon is an ARM32 vendor executable. Declare its platform dependency
+// closure so the Android 16 build installs the ARM32 recovery linker/libraries;
+// the recovery-wide relink list otherwise only copies ARM64 libraries.
+cc_prebuilt_binary {
+    name: "blossom_nvram_daemon.recovery",
+    stem: "nvram_daemon",
+    srcs: ["root/vendor/bin/nvram_daemon"],
+    compile_multilib: "32",
+    recovery: true,
+    strip: {
+        none: true,
+    },
+    check_elf_files: false,
+    shared_libs: [
+        "libbase",
+        "libcutils",
+        "liblog",
+        "libc++",
+        "libc",
+        "libm",
+        "libdl",
+    ],
+}
